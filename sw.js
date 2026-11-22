@@ -11,7 +11,7 @@
    değişince bu dosyanın içeriği de değişir, tarayıcı yeni sürümü görür, yeni önbelleği kurar ve eskisini siler.
    Yeni sürüm kullanıcı onay verene kadar BEKLER (pwa.js "Yeni sürüm hazır — Güncelle" gösterir). */
 'use strict';
-var BUILD = 'cd6312ec';
+var BUILD = 'd1cca699';
 var PREFIX = 'hd2-shell-';
 var CACHE = PREFIX + BUILD;
 var CORE = ['index.html', 'style.css', 'app.js', 'icons.js', 'eaqi.js', 'insights.js', 'meteo.js', 'advice.js', 'daily.js', 'hourly.js', 'detailcalc.js', 'detail.js', 'feedback.js', 'pollen.js', 'pollen-ui.js', 'astro.js', 'stars.js', 'stars-ui.js', 'obs-ui.js', 'hist-ui.js', 'bird-ui.js', 'locate.js', 'pwa.js', 'notify.js', 'places.js', 'locations-tr.json', 'bird-migration-tr.json', 'manifest.webmanifest',
