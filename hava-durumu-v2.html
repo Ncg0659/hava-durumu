@@ -6217,7 +6217,7 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
   var LAST_KEY = 'hd2:last', MANUAL_KEY = 'hd2:manual';   // MANUAL_KEY: kullanıcı kendi şehrini seçti, açılışta GPS bunu ezmez
   var WX_KEY = 'hd2:wx';          // çevrimdışı için son başarılı hava verisi (en fazla WX_MAX şehir)
   var WX_MAX = 6;
-  var WX_MAX_AGE = 24 * 3600 * 1000; // bundan eski veri hiç gösterilmez
+  var WX_MAX_AGE = 14 * 24 * 3600 * 1000; // 0.9.1: çevrimdışıyken son başarılı veri 14 güne kadar 'eski veri' uyarısıyla gösterilir (taze sayılma eşikleri ayrıdır: FRESH_MS, SWITCH_CACHE_MAX)
   var MAX_FAVS = 12;
   var reduceMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   function reduceMotion() { return !!(reduceMQ && reduceMQ.matches); }
@@ -6709,7 +6709,7 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
   function aqHtml() {
     var head = '<div class="card-h"><h2 id="h-aq">Hava kalitesi</h2><span class="sm">Avrupa endeksi (EAQI)</span></div>';
     if (state.aqState === 'loading') return head + '<p class="aq-note">Hava kalitesi yükleniyor…</p>';
-    if (state.aqState !== 'ok' || !state.aq) return head + '<p class="aq-note">Hava kalitesi verisi şu an alınamadı.</p><button type="button" class="btn ghost" id="aqRetry">Tekrar dene</button>';
+    if (state.aqState !== 'ok' || !state.aq) return head + (navigator.onLine === false ? '<p class="aq-note">Çevrimdışı: hava kalitesi verisi alınamıyor. Bağlantı gelince güncellenir.</p>' : '<p class="aq-note">Hava kalitesi verisi şu an alınamadı.</p><button type="button" class="btn ghost" id="aqRetry">Tekrar dene</button>');
     var a = state.aq, i, seg = '';
     for (i = 0; i < 6; i++) seg += '<i style="background:' + Insights.AQ_COLOR[i] + '"></i>';
     var rows = a.comps.map(function (p) {
@@ -6748,7 +6748,7 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
     var ctl = new AbortController();
     var url = API_AQ + '?latitude=' + city.lat + '&longitude=' + city.lon +
       '&current=european_aqi,us_aqi,pm10,pm2_5,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide&hourly=european_aqi,pm2_5,pm10&timezone=auto';   // saatlik AQ: aynı istek (panel için)
-    var p = fetch(url, { signal: ctl.signal })
+    var p = (navigator.onLine === false ? Promise.reject(new TypeError('çevrimdışı')) : fetch(url, { signal: ctl.signal }))   // 0.9.1: çevrimdışıyken istek yok
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function (j) { var a = Insights.airQuality(j.current); if (!a) throw new Error('veri yok'); if (j.hourly && j.hourly.time) a.hourly = { time: j.hourly.time, eaqi: j.hourly.european_aqi, pm25: j.hourly.pm2_5, pm10: j.hourly.pm10 }; return a; });
     p.catch(function () { /* applyAQ ilgilenir */ });
@@ -6832,7 +6832,7 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
     }).catch(function () {
       state.mapOpen = false;
       if (btn) { btn.disabled = false; btn.lastChild.textContent = 'Haritayı aç'; }
-      say('Harita yüklenemedi. Bağlantını kontrol edip tekrar dene.');
+      say(navigator.onLine === false ? 'Çevrimdışı: harita ve radar canlı verisine ulaşılamıyor.' : 'Harita yüklenemedi. Bağlantını kontrol edip tekrar dene.');
     });
   }
 
@@ -7011,6 +7011,7 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
 
   // ---------- Mesaj ----------
   function say(text, retry) {
+    el.msg.dataset.stale = '';
     el.msg.textContent = text || '';
     el.msg.hidden = !text;
     if (text && retry) {
@@ -7022,7 +7023,16 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
   // ---------- Çevrimdışı: son başarılı veri ----------
   var wxMem = null, wxTimer = 0;   // bellekte tutulur: her geçişte tüm önbellek JSON'u okunup yazılmaz
   function wxAll() { if (!wxMem) wxMem = store(WX_KEY) || {}; return wxMem; }
-  function wxFlush() { wxTimer = 0; if (wxMem) store(WX_KEY, wxMem); }
+  function wxFlush() {
+    wxTimer = 0; if (!wxMem) return;
+    // 0.9.1: kota dolarsa (iOS) sessizce vazgeçme; en eski şehri atıp tekrar dene, en az son şehir her zaman saklansın
+    for (var tries = 0; tries < 6; tries++) {
+      try { localStorage.setItem(WX_KEY, JSON.stringify(wxMem)); return; } catch (e) { /* kota/özel mod */ }
+      var ids = Object.keys(wxMem).sort(function (a, b) { return wxMem[a].t - wxMem[b].t; });
+      if (ids.length <= 1) return;
+      delete wxMem[ids[0]];
+    }
+  }
   function saveWx(city, data) {
     var all = wxAll(), id = cityId(city), ids;
     all[id] = { city: city, data: data, t: Date.now() };
@@ -7040,6 +7050,10 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
   function stamp(t) {
     var d = new Date(t), now = new Date(), hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
     return d.toDateString() === now.toDateString() ? 'bugün ' + hm : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) + ' ' + hm;
+  }
+  function stampFull(t) {   // 0.9.1: "25 Aralık 12:27" (tarih + saat; yıl farklıysa yıl da)
+    var d = new Date(t), now = new Date(), hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    return d.toLocaleDateString('tr-TR', d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' }) + ' ' + hm;
   }
   function startMotion() {
     boot.motion = true;
@@ -7070,6 +7084,20 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
     if (wait > 0) setTimeout(run, wait); else run();
   }
   window.addEventListener('online', function () { if (state.stale && state.city) { autoPending = false; loadCity(state.city); } else if (autoPending) scheduleAuto(); });   // masaüstü: çevrimdışıyken ertelenen yenileme, bağlantı dönünce bir kez
+  // 0.9.1: bağlantı dönünce (iOS PWA'da 'online' olayı güvenilmez: öne gelme/sayfa gösterimi/aralıklı denemeler de) eski veri ya da hata ekranı sessizce güncellenir
+  var recT = 0;
+  function recover(force) {
+    var city = state.retryCity || (state.stale && state.city);
+    if (!city || navigator.onLine === false || document.visibilityState === 'hidden' || boot.booting) return;
+    if (state.busy && Date.now() - state.busyT < BUSY_DEAD_MS) return;
+    if (!force && Date.now() - recT < 15000) return;
+    recT = Date.now(); loadCity(city, { silent: !!state.data, auto: true });
+  }
+  window.addEventListener('online', function () { recover(true); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) recover(false); });
+  window.addEventListener('pageshow', function () { recover(false); });
+  window.addEventListener('focus', function () { recover(false); });
+  setInterval(function () { recover(false); }, 30000);
 
   // ---------- Veri ----------
   function afterBoot(fn) { if (boot.booting) boot.q = fn; else fn(); }   // açılışta yalnızca sonuncusu çalışır
@@ -7079,16 +7107,26 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
     var prev = state.city, sameCity = prev && cityId(prev) === cityId(city);
     state.city = city; state.data = data; state.stale = false; state.dataT = (opts && opts.t) || Date.now();
     el.content.classList.remove('is-stale');
+    state.retryCity = null;
+    if (!(opts && opts.fromCache) && el.msg.dataset.stale) say('');   // 0.9.1: güncel veri gelince 'eski veri' uyarısı kalkar
     if (opts && opts.aqJob) { if (state.aqCtl && state.aqCtl !== opts.aqJob.ctl) state.aqCtl.abort(); applyAQ(opts.aqJob, city); }
     else if (sameCity && (state.aqSilent || state.aqState === 'loading' || (state.aqState === 'ok' && Date.now() - (state.aqT || 0) < FRESH_MS))) { /* aynı şehir: hava kalitesi zaten var/yolda, yeniden istenmez */ }
     else { if (state.aqCtl) state.aqCtl.abort(); state.aq = null; state.aqState = 'loading'; afterBoot(function () { if (state.city === city) loadAQ(city); }); }
     store(LAST_KEY, city);
     if (!(opts && opts.fromCache)) saveWx(city, data);   // önbellekten gelen veri "şimdi alındı" diye yeniden damgalanmaz
     render(city, data, opts);
+    mapHintSync();
     renderFavs();
     if (swPerf && swPerf.city === city && swPerf['sw-content'] == null) swm('sw-content');
     document.title = Math.round(data.current.temperature_2m) + '° ' + cityTitle(city) + ' · EYRIVO';
   }
+  // 0.9.1: çevrimdışıyken harita kartı canlı veriye ulaşılamadığını açıkça söyler
+  function mapHintSync() {
+    var h = $('mapHint'); if (!h) return;
+    if (h.dataset.orig === undefined) h.dataset.orig = h.textContent;
+    h.textContent = navigator.onLine === false ? 'Çevrimdışı: harita ve radar canlı verisine ulaşılamıyor. Bağlantı gelince açılır.' : h.dataset.orig;
+  }
+  window.addEventListener('online', mapHintSync); window.addEventListener('offline', mapHintSync);
   function loadCity(city, o) {
     o = o || {};
     if (!o.auto && !o.silent && !o.cold) { state.userNav = true; try { if (city.gps) localStorage.removeItem(MANUAL_KEY); else localStorage.setItem(MANUAL_KEY, '1'); } catch (e) { } }   // kullanıcı kendi seçti: açılış konumu bunu ezmez (kalıcı: sonraki açılışlarda da)
@@ -7125,7 +7163,7 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
     };
     // Güvenlik ağı: Open-Meteo bir değişken adını reddederse (HTTP 400) bir kez yalnızca temel saatlik değişkenlerle tekrar dener;
     // ayrıntı paneli ek veri yoksa ilgili kartları zaten gizler.
-    var req = fetch(fcUrl(HOURLY_VARS), { signal: ctl.signal }).then(function (r) { return r.status === 400 ? fetch(fcUrl(HOURLY_SAFE), { signal: ctl.signal }) : r; });   // ağ isteği önce yola çıkar, önbellek çizimi sonra
+    var req = (navigator.onLine === false ? Promise.reject(new TypeError('çevrimdışı')) : fetch(fcUrl(HOURLY_VARS), { signal: ctl.signal })).then(function (r) { return r.status === 400 ? fetch(fcUrl(HOURLY_SAFE), { signal: ctl.signal }) : r; });   // 0.9.1: çevrimdışıyken ağ denenmez (iOS'ta fetch uzun asılı kalabiliyordu), doğrudan son veriye geçilir   // ağ isteği önce yola çıkar, önbellek çizimi sonra
     if (showCache) showCache();
     return req
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
@@ -7134,7 +7172,7 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
         mark('data'); if (sw) swm('sw-data');
         if (state.loadCtl !== ctl) return;   // arada başka şehir seçildi: geç gelen eski yanıt ekranı ezmez
         state.wxT = Date.now();   // son BAŞARILI ağ güncellemesi (önbellekten çizim sayılmaz)
-        if ((o.silent || cached) && state.data && state.data.current && data.current && state.data.current.time === data.current.time) { saveWx(city, data); return; }   // aynı ölçüm: ekrana dokunma
+        if ((o.silent || cached) && state.data && state.data.current && data.current && state.data.current.time === data.current.time) { saveWx(city, data); if (state.stale) { state.stale = false; el.content.classList.remove('is-stale'); state.retryCity = null; if (el.msg.dataset.stale) say(''); document.title = Math.round(state.data.current.temperature_2m) + '° ' + cityTitle(city) + ' · EYRIVO'; if (state.aqState === 'error') { state.aqState = 'loading'; refreshInsights(); loadAQ(city); } } return; }   // aynı ölçüm: ekrana dokunma (eski veri uyarısı varsa kalkar)
         var aj = aqJob; aqJob = null;
         applyFresh(city, data, o.silent || cached ? { noReveal: true } : sw ? { soft: true, aqJob: aj } : null);
       })
@@ -7150,18 +7188,23 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
             state.aq = null; state.aqState = 'error';
             store(LAST_KEY, city);
             render(city, hit.data);
+            mapHintSync();
             renderFavs();
           }
           el.content.classList.add('is-stale');
           if (state.data && state.city === city) refreshInsights();   // eski veride kesin saatli öneri kalmasın
           document.title = cityTitle(city) + ' · EYRIVO';
-          say((offline ? 'İnternet bağlantısı yok. ' : 'Güncel veri alınamadı. ') + 'Gösterilen veri eski. Son güncelleme: ' + stamp(hit.t) + '.', function () { loadCity(city); });
+          if (offline) say('Çevrimdışı · Son kaydedilen veri gösteriliyor · Son güncelleme: ' + stampFull(hit.t));   // 0.9.1: müdahale gerektirmeyen etiket (düğme yok); bağlantı gelince kendiliğinden güncellenir
+          else say('Güncel veri alınamadı. Son kaydedilen veri gösteriliyor. Son güncelleme: ' + stampFull(hit.t) + '.', function () { loadCity(city); });
+          el.msg.dataset.stale = '1'; state.retryCity = city;
         } else if (o.silent) {
           return;
         } else if (offline) {
-          say('İnternet bağlantısı yok. Güncel hava verisi alınamıyor.', function () { loadCity(city); });
+          say('Çevrimdışı · Bu konum için kayıtlı veri yok. Bağlantı gelince otomatik güncellenecek.');
+          state.retryCity = city;
         } else {
           say('Hava durumu alınamadı. İnternet bağlantını kontrol edip tekrar dene.', function () { loadCity(city); });
+          state.retryCity = city;
         }
       })
       .then(function () {
@@ -7437,7 +7480,7 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
    "Paylaş > Ana Ekrana Ekle" yardımı (iPhone). Hava durumu mantığına dokunmaz. */
 'use strict';
 (function () {
-  var BUILD = 'aef4f393', VERSION = '0.9.0';
+  var BUILD = 'd0891100', VERSION = '0.9.1';
   var INSTALL_KEY = 'hd2:pwa-install-no';   // kapatılırsa bir daha sorulmaz
   var IOS_KEY = 'hd2:pwa-ios-no';
   var SHOW_DELAY = 6000;                    // uygulama açıldıktan sonra rahatsız etmemek için bekle
@@ -7500,10 +7543,14 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
       // Uygulama uzun süre açık kalırsa (ana ekran uygulaması) yeni sürüm için ara sıra bak
       var last = Date.now();
       document.addEventListener('visibilitychange', function () {
-        if (!document.hidden && Date.now() - last > 30 * 60 * 1000) { last = Date.now(); reg.update().catch(function () {}); }
+        if (!document.hidden && navigator.onLine !== false && Date.now() - last > 30 * 60 * 1000) { last = Date.now(); reg.update().catch(function () {}); }
       });
     }).catch(function () { /* çevrimdışı önbellek olmadan da çalışır */ }); };
-    var later = function () { setTimeout(startSw, 1200); };
+    // 0.9.1: çevrimdışıyken kayıt/güncelleme denemesi (sw.js isteği) yapılmaz; bağlantı gelince kaydolur
+    var swDone = false;
+    var go = function () { if (swDone) return; if (navigator.onLine === false) return; swDone = true; startSw(); };
+    var later = function () { setTimeout(go, 1200); };
+    window.addEventListener('online', later);
     if (document.readyState === 'complete') later(); else window.addEventListener('load', later, { once: true });
   }
 

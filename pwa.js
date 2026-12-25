@@ -2,7 +2,7 @@
    "Paylaş > Ana Ekrana Ekle" yardımı (iPhone). Hava durumu mantığına dokunmaz. */
 'use strict';
 (function () {
-  var BUILD = 'aef4f393', VERSION = '0.9.0';
+  var BUILD = 'd0891100', VERSION = '0.9.1';
   var INSTALL_KEY = 'hd2:pwa-install-no';   // kapatılırsa bir daha sorulmaz
   var IOS_KEY = 'hd2:pwa-ios-no';
   var SHOW_DELAY = 6000;                    // uygulama açıldıktan sonra rahatsız etmemek için bekle
@@ -65,10 +65,14 @@
       // Uygulama uzun süre açık kalırsa (ana ekran uygulaması) yeni sürüm için ara sıra bak
       var last = Date.now();
       document.addEventListener('visibilitychange', function () {
-        if (!document.hidden && Date.now() - last > 30 * 60 * 1000) { last = Date.now(); reg.update().catch(function () {}); }
+        if (!document.hidden && navigator.onLine !== false && Date.now() - last > 30 * 60 * 1000) { last = Date.now(); reg.update().catch(function () {}); }
       });
     }).catch(function () { /* çevrimdışı önbellek olmadan da çalışır */ }); };
-    var later = function () { setTimeout(startSw, 1200); };
+    // 0.9.1: çevrimdışıyken kayıt/güncelleme denemesi (sw.js isteği) yapılmaz; bağlantı gelince kaydolur
+    var swDone = false;
+    var go = function () { if (swDone) return; if (navigator.onLine === false) return; swDone = true; startSw(); };
+    var later = function () { setTimeout(go, 1200); };
+    window.addEventListener('online', later);
     if (document.readyState === 'complete') later(); else window.addEventListener('load', later, { once: true });
   }
 

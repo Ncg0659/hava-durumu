@@ -42,6 +42,7 @@
   }
   function tz() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } }
   function api(path, body, method) {
+    if (navigator.onLine === false) return Promise.reject(new TypeError('çevrimdışı'));   // 0.9.1: çevrimdışıyken sunucuya istek atılmaz
     return fetch(BASE + path, method === 'GET' ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   }
 
@@ -162,4 +163,9 @@
       return enable();   // tarayıcı aboneliği düşürmüş: izin zaten var, sessizce yeniden abone ol
     }).catch(function () { /* sorun değil */ });
   } else if (ls(FLAG) === '1') { ls(FLAG, null); }
+  // 0.9.1: çevrimdışı açılışta eşitleme atlanır; bağlantı gelince bir kez yapılır
+  window.addEventListener('online', function () {
+    if (!supported || ls(FLAG) !== '1' || Notification.permission !== 'granted') return;
+    navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) { if (sub) return sync(sub).then(view); }).catch(function () { /* sorun değil */ });
+  });
 })();
