@@ -7,6 +7,11 @@
   src: url(fonts/manrope-latin-ext-wght-normal.woff2) format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 :root {
+  /* Yerleşim sistemi (0.9.2): ana ekrandaki tüm boşluk/iç boşluk değerleri bu jetonlardan gelir */
+  --sp-card: 12px;   /* ana ekranda kartlar arası dikey boşluk (ızgara aralığı dahil) */
+  --sp-in: 10px;     /* kart içindeki öğeler arası boşluk */
+  --pad-y: 14px; --pad-x: 16px;   /* kart iç boşluğu */
+  --r-card: 22px;
   --div: rgba(255, 255, 255, .16);
   --ink: #fff;
   --ink-2: rgba(255, 255, 255, .86);
@@ -83,8 +88,8 @@ ul { list-style: none; }
 
 /* ---------- Düzen ---------- */
 .app { max-width: 560px; margin: 0 auto; padding: calc(10px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 14px 16px; }
-#content > .card, #content > .stats { margin-top: 10px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--pad-y) var(--pad-x); }
+#content > * + * { margin-top: var(--sp-card); }   /* tek kural: her ana blok (kart, ızgara, bağımsız kart) aynı aralıkla ayrılır */
 h2 { font-size: 15px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 .card-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .card > h2 { margin-bottom: 8px; }
@@ -152,8 +157,8 @@ html.boot #content { opacity: 0; }   /* ana içerik hazır olup splash kalkarken
 .tip.sm .tip-i { width: 22px; height: 22px; }
 
 /* ---------- Bilgi kartları ---------- */
-.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.stat { padding: 13px; border-radius: 20px; min-height: 128px; display: flex; flex-direction: column; min-width: 0; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-card); }
+.stat { padding: var(--pad-y) var(--pad-x); border-radius: var(--r-card); min-height: 128px; display: flex; flex-direction: column; min-width: 0; }
 .stat-h { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 13.5px; white-space: nowrap; }
 .stat-v { font-size: 30px; font-weight: 600; line-height: 1.15; margin-top: 6px; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .stat-v small { font-size: 13px; font-weight: 500; color: var(--ink-2); }
@@ -254,7 +259,7 @@ html.hid .ic.anim * { animation-play-state: paused !important; }   /* sekme arka
 }
 @media (max-width: 360px) {
   .app { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
-  .card { padding: 12px; }
+  :root { --pad-y: 12px; --pad-x: 12px; }
   .dy { grid-template-columns: 76px 28px 30px 28px 1fr 28px; gap: 4px; }
   .dy-n { font-size: 14px; }
   .stat-v { font-size: 26px; }
@@ -452,7 +457,7 @@ html.lock, html.lock body { overflow: hidden; }
 .pwa-x { flex: none; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--ink-2); }
 
 /* Aşama 4: Önemli hava uyarıları kartı */
-.notify { margin-top: 10px; }
+.notify { margin-top: var(--sp-card); }
 .nt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .nt-t { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .nt-t h2 { white-space: normal; }
@@ -607,7 +612,7 @@ html.lock, html.lock body { overflow: hidden; }
 
 /* ---------- Paket 5: öneri satırı, sürüş havası ---------- */
 .adv-line { margin-top: 8px; padding: 8px 12px; border-radius: 14px; background: rgba(255, 255, 255, .1); font-size: 14px; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
-.drive { --c: #6ee7a3; position: relative; display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 9px 30px 9px 10px; border-radius: 16px; background: rgba(255, 255, 255, .1); min-width: 0; }
+.drive { --c: #6ee7a3; position: relative; display: flex; align-items: center; gap: 10px; margin-top: var(--sp-in); padding: 9px 30px 9px 10px; border-radius: 16px; background: rgba(255, 255, 255, .1); min-width: 0; }
 .drive.d1 { --c: #ffd25e; }
 .drive.d2 { --c: #ff9a8f; }
 .drive .dt-go { top: 50%; right: 10px; transform: translateY(-50%); }
@@ -717,7 +722,7 @@ html.lock, html.lock body { overflow: hidden; }
 
 /* ================= 0.7.1: Günlük yaşam zekâsı ================= */
 /* Ana ekran: Konfor satırı (Bugün Senin İçin) */
-.comfort { --c: #6ee7a3; position: relative; display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 9px 30px 9px 12px; border-radius: 16px; background: rgba(255, 255, 255, .1); min-width: 0; cursor: pointer; }
+.comfort { --c: #6ee7a3; position: relative; display: flex; align-items: center; gap: 12px; margin-top: var(--sp-in); padding: 9px 30px 9px 12px; border-radius: 16px; background: rgba(255, 255, 255, .1); min-width: 0; cursor: pointer; }
 .comfort.sm { --c: #ffd25e; }
 .comfort.sb { --c: #ff9a8f; }
 .comfort .dt-go { top: 50%; right: 10px; transform: translateY(-50%); }
@@ -783,10 +788,15 @@ html.lock, html.lock body { overflow: hidden; }
 @keyframes fbPop { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* ---- 0.8 Polen / Alerji ---- */
-.pol-sec { margin: 0; }
 .pol-sec[hidden] { display: none; }
-.pol-sec .drive { margin-top: 0; padding: 11px 30px 11px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; }
-.drive.pollen.none { padding-right: 12px; }
+/* Bağımsız kartlar (gözlem, güven, yıldız, polen, kuş, geçmiş): tek ortak yapı — ikon | başlık + durum | açıklama; hepsi aynı iç boşluk ve hizada */
+.pol-sec .drive { align-items: flex-start; gap: 12px; margin-top: 0; padding: var(--pad-y) calc(var(--pad-x) + 24px) var(--pad-y) var(--pad-x); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
+.pol-sec .drive .dt-go { right: var(--pad-x); }
+.pol-sec .drive-i { width: 36px; height: 36px; }
+.pol-sec .drive-b { gap: 3px; }
+.pol-sec .drive-b > b { gap: 2px 8px; font-size: 15px; line-height: 1.3; }
+.pol-sec .drive-b small { font-size: 13px; line-height: 1.4; }
+.drive.pollen.none { padding-right: var(--pad-x); }
 .drive.pollen.none .drive-b b { font-weight: 600; }
 .drive.pollen[data-pol] { cursor: pointer; }
 .drive.pollen small { overflow-wrap: anywhere; }
@@ -952,3 +962,29 @@ body .maplibregl-map, body .maplibregl-ctrl, body .maplibregl-popup, body .mapli
 
 .lp-gps { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 0 0 14px; padding: 0 16px; border-radius: 16px; background: rgba(255, 255, 255, .12); font-size: 16px; font-weight: 600; text-align: left; }
 .lp-gps svg { flex: none; }
+
+/* 0.9.2 Tahmin güveni kartı */
+.drive.rel .drive-b { width: 100%; gap: 0; }
+.drive.rel .drive-b > b { margin-bottom: var(--sp-in); }   /* başlık | ayırıcı | Tahmin kararlılığı | ayırıcı | Model uyumu | düğme */
+.rl-row { display: grid; gap: 2px; padding: var(--sp-in) 0; border-top: 1px solid var(--line); }
+.rl-k { font-size: 12.5px; color: var(--ink-3); }
+.rl-row b { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; }
+.rl-row b::before, .rl-days i::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.rl-high { color: #6ee7a3; } .rl-medium { color: #ffd25e; } .rl-low { color: #ff9a8f; } .rl-na { color: var(--ink-2); }
+.rl-row b.rl-na::before { opacity: .4; }
+.rl-st { display: block; }
+.rl-sec { display: grid; gap: 6px; margin-top: var(--sp-in); font-size: 12.5px; color: var(--ink-3); }
+.rl-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.rl-days i { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, .1); font-style: normal; font-size: 12.5px; font-weight: 600; }
+.rl-days i em { font-style: normal; font-weight: 500; color: var(--ink-2); }
+.rl-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.rl-t td { white-space: nowrap; }
+.rl-t th, .rl-t td { padding: 4px 6px; text-align: left; font-weight: 500; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.rl-t thead th { color: var(--ink-3); border-top: 0; }
+.rl-note { margin: var(--sp-in) 0 0; font-size: 12px; line-height: 1.4; color: var(--ink-3); }
+.rl-btn { align-self: flex-start; margin-top: var(--sp-card); min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, .1); color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+@media (max-width: 360px) { .rl-t { font-size: 12px; } .rl-t th, .rl-t td { padding: 4px 3px; } }
+.rl-btn + .rl-btn { margin-top: 8px; }
+.rl-btn.fbm { margin: var(--sp-card) 0 0; }
+
+@media (hover: hover) and (pointer: fine) { .strip, .hp, .pol-strip, .bd-strip { cursor: grab; } }   /* fareyle sürükleyerek kaydırma (0.9.2) */

@@ -132,7 +132,7 @@
       var on = all || tr.indexOf(p[0]) >= 0;
       return '<button type="button" class="hr-tab' + (on ? ' on' : '') + '" data-pref="' + p[0] + '" aria-pressed="' + on + '">' + e(p[1]) + '</button>';
     }).join('') + '</div><p class="pol-sm">Seçim yalnızca bu cihazda saklanır. Hiçbiri seçili değilse tüm türler gösterilir.</p>';
-    html += infoHtml(true);
+    html += infoHtml(true) + (window.HDFeedback ? window.HDFeedback.moduleLink('pollen') : '');
     P.body.innerHTML = html;
   }
   // Bilgi + kaynak + sağlık notu (panel altında TEK kez)

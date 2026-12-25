@@ -65,6 +65,7 @@
       '</ul><p class="nt-d">Gün doğumu/batımı, sabah-akşam özeti ve sıradan değişiklikler için bildirim gönderilmez. Aynı olay için bir kez, günde en fazla 5; 23:00–07:00 arası yalnızca ciddi fırtına, çok kuvvetli yağış, tehlikeli rüzgâr ve ciddi buzlanma.</p>' +
       (st.on ? '<button type="button" class="btn ghost" id="ntTest">Deneme bildirimi gönder</button>' : '') +
       (DIAG && st.on ? ' <button type="button" class="btn ghost" id="ntDiag">Konum eşitleme tanılaması</button><pre class="nt-diag" id="ntDiagOut" hidden></pre>' : '') + '</details>';
+    if (window.HDFeedback && window.HDFeedback.moduleLink('notif')) card.insertAdjacentHTML('beforeend', window.HDFeedback.moduleLink('notif'));
     card.hidden = false;
   }
   function say(m) { st.msg = m || ''; var n = document.getElementById('ntMsg'); if (n) { n.textContent = st.msg; n.hidden = !st.msg; } }

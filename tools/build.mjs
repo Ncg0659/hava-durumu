@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.8.1';   // EYRIVO sürümü (alt çizgideki BUILD, dosya içeriğinden hesaplanan özet)
+const VERSION = '0.9.2';   // EYRIVO sürümü (alt çizgideki BUILD, dosya içeriğinden hesaplanan özet)
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(root, f), 'utf8');
 const blob = (id, txt) => {
@@ -19,7 +19,7 @@ const walk = (d) => readdirSync(join(root, d)).sort().flatMap((n) => {
   const p = d + '/' + n; return statSync(join(root, p)).isDirectory() ? walk(p) : [p];
 });
 
-const SHELL = ['index.html', 'style.css', 'app.js', 'icons.js', 'eaqi.js', 'insights.js', 'meteo.js', 'advice.js', 'daily.js', 'hourly.js', 'detailcalc.js', 'detail.js', 'feedback.js', 'pollen.js', 'pollen-ui.js', 'astro.js', 'stars.js', 'stars-ui.js', 'obs-ui.js', 'hist-ui.js', 'bird-ui.js', 'locate.js', 'pwa.js', 'notify.js', 'maplayers.js', 'mapview.js', 'places.js', 'locations-tr.json', 'bird-migration-tr.json', 'manifest.webmanifest', 'THIRD_PARTY.md'];
+const SHELL = ['index.html', 'style.css', 'app.js', 'icons.js', 'eaqi.js', 'insights.js', 'meteo.js', 'advice.js', 'daily.js', 'hourly.js', 'detailcalc.js', 'detail.js', 'feedback.js', 'pollen.js', 'pollen-ui.js', 'astro.js', 'stars.js', 'stars-ui.js', 'obs-ui.js', 'reliab.js', 'track.js', 'hist-ui.js', 'bird-ui.js', 'locate.js', 'pwa.js', 'notify.js', 'maplayers.js', 'mapview.js', 'places.js', 'locations-tr.json', 'bird-migration-tr.json', 'manifest.webmanifest', 'THIRD_PARTY.md'];
 // Gelişmiş veri modülleri (Paket 7): kaynakta ayrı dosyalar, yayında tek lazy paket (advanced.js). Uygulama açılışında yüklenmez.
 const ADV = ['config', 'core', 'capability', 'ensemble', 'flood', 'climate', 'seasonal', 'marine', 'airquality', 'index'].map((n) => `advanced/${n}.js`);
 await import('./build_mah_index.mjs');   // mah-index.json: mahalle arama indeksi (mah/*.json'dan, çevrimdışı üretilir)
@@ -46,7 +46,7 @@ mkdirSync(join(site, 'fonts'), { recursive: true });
 writeFileSync(join(site, '.nojekyll'), '');
 let siteHtml = read('index.html').replace(/<!--nopwa-->[\s\S]*?<!--\/nopwa-->\n?/, '');
 writeFileSync(join(site, 'index.html'), siteHtml);
-for (const f of ['style.css', 'icons.js', 'eaqi.js', 'insights.js', 'meteo.js', 'advice.js', 'daily.js', 'hourly.js', 'detailcalc.js', 'detail.js', 'feedback.js', 'pollen.js', 'pollen-ui.js', 'astro.js', 'stars.js', 'stars-ui.js', 'obs-ui.js', 'hist-ui.js', 'bird-ui.js', 'locate.js', 'app.js', 'notify.js', 'maplayers.js', 'mapview.js', 'places.js', 'locations-tr.json', 'bird-migration-tr.json', 'manifest.webmanifest', 'THIRD_PARTY.md']) copyFileSync(join(root, f), join(site, f));
+for (const f of ['style.css', 'icons.js', 'eaqi.js', 'insights.js', 'meteo.js', 'advice.js', 'daily.js', 'hourly.js', 'detailcalc.js', 'detail.js', 'feedback.js', 'pollen.js', 'pollen-ui.js', 'astro.js', 'stars.js', 'stars-ui.js', 'obs-ui.js', 'reliab.js', 'track.js', 'hist-ui.js', 'bird-ui.js', 'locate.js', 'app.js', 'notify.js', 'maplayers.js', 'mapview.js', 'places.js', 'locations-tr.json', 'bird-migration-tr.json', 'manifest.webmanifest', 'THIRD_PARTY.md']) copyFileSync(join(root, f), join(site, f));
 copyFileSync(join(root, 'config.js'), join(site, 'config.js'));   // sürüm özetine girmez: sonradan elle düzenlenir
 mkdirSync(join(site, 'licenses'), { recursive: true });
 copyFileSync(join(root, 'licenses', 'ODbL-1.0.txt'), join(site, 'licenses', 'ODbL-1.0.txt'));
@@ -76,7 +76,7 @@ swap('<script src="detail.js"></script>', `<script>\n${read('detail.js')}\n</scr
 swap('<script src="feedback.js"></script>', `<script>\n${read('feedback.js')}\n</script>`);
 swap('<script src="pollen.js"></script>', `<script>\n${read('pollen.js')}\n</script>`);
 swap('<script src="pollen-ui.js"></script>', `<script>\n${read('pollen-ui.js')}\n</script>`);
-for (const f of ['astro.js', 'stars.js', 'stars-ui.js', 'obs-ui.js', 'hist-ui.js', 'bird-ui.js', 'locate.js']) swap(`<script src="${f}"></script>`, `<script>\n${read(f)}\n</script>`);
+for (const f of ['astro.js', 'stars.js', 'stars-ui.js', 'obs-ui.js', 'reliab.js', 'track.js', 'hist-ui.js', 'bird-ui.js', 'locate.js']) swap(`<script src="${f}"></script>`, `<script>\n${read(f)}\n</script>`);
 swap('<script src="app.js"></script>', `<script>\n${read('app.js')}\n</script>`);
 swap('<script src="pwa.js"></script>', `<script>\n${stamp(read('pwa.js'))}\n</script>`);
 swap('</body>', blob('lazy-maplibre-css', read('vendor/maplibre/maplibre-gl.css')) + blob('lazy-maplibre-js', read('vendor/maplibre/maplibre-gl.js')) + blob('lazy-maplayers-js', read('maplayers.js')) + blob('lazy-mapview-js', read('mapview.js')) + blob('lazy-advanced-js', advBundle()) + blob('lazy-places-js', read('places.js')) + blob('lazy-locations-json', read('locations-tr.json')) + blob('lazy-bird-json', read('bird-migration-tr.json')) + '</body>');

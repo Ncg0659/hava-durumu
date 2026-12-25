@@ -1,6 +1,6 @@
 {
   "name": "eyrivo",
-  "version": "0.7.0",
+  "version": "0.9.2",
   "private": true,
   "description": "EYRIVO: ücretsiz, reklamsız hava durumu PWA'sı (bağımlılık yok; yalnızca Node ile derlenir).",
   "scripts": {

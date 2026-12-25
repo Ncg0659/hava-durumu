@@ -307,8 +307,7 @@
 /* ENSEMBLE: tahmin güveni için model topluluğu (çok üyeli) yayılımı.
    API: https://ensemble-api.open-meteo.com/v1/ensemble — TEK bir ensemble modelinin üyeleri kullanılır; tekil (deterministik) tahminle karıştırılmaz.
    Çıktı sayısal "%güven" DEĞİL; yalnızca yayılım (spread) ve üç kademe (high/medium/low). Eşikler kaba ve kalibre edilmemiştir (aşağıda).
-   Doğrulama notu: üye anahtar adları (`temperature_2m_member01`…) Open-Meteo belgesinde açıkça listelenmiyor; ayrıştırıcı bu kalıba göre yazıldı,
-   canlı yanıtla doğrulanmadı. Kalıp tutmazsa "unavailable" döner, uydurma sonuç üretilmez. */
+   Doğrulama notu (0.9.2): üye anahtar adları canlı yanıtla DOĞRULANDI (ecmwf_ifs025: `temperature_2m` + `temperature_2m_member01…50` = 51 üye); EŞİKLER hâlâ kalibre edilmemiştir. Kalıp tutmazsa "unavailable" döner, uydurma sonuç üretilmez. */
 'use strict';
 (function (g) {
   var Core = g.AdvCore || require('./core.js');

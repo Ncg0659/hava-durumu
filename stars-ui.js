@@ -97,6 +97,7 @@
     html += '<h3 class="pol-h">Gözlem için</h3><ul class="st-why">' + TIPS.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>';
     html += '<div class="pol-info"><p>Bu skor gökyüzünün meteorolojik uygunluğudur; kaç yıldız göreceğini göstermez. Yerel ışık kirliliği bu değerlendirmeye dahil değildir.</p>' +
       '<p>Hava verisi: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · Güneş ve Ay konumu cihazında hesaplanır' + (C.state.dataT ? ' · Hava verisi son güncelleme ' + e(C.stamp(C.state.dataT)) : '') + '</p></div>';
+    html += window.HDFeedback ? window.HDFeedback.moduleLink('stars') : '';
     P.body.innerHTML = html;
   }
   function open(opener) {

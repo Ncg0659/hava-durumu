@@ -35,7 +35,7 @@
 
   function registerSW() {
     try {
-      if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function () {});
+      if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {});
     } catch (e) { /* önbellek olmadan da çalışır */ }
   }
 

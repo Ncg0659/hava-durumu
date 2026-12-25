@@ -546,13 +546,16 @@
     return availTabs().map(function (t) { return '<button type="button" role="tab" class="hr-tab' + (t[0] === P.tab ? ' on' : '') + '" data-tab="' + t[0] + '" aria-selected="' + (t[0] === P.tab) + '">' + t[1] + '</button>'; }).join('');
   }
   function ensureTab() { if (!avail(P.tab)) { var f = availTabs()[0]; P.tab = f ? f[0] : 'temp'; } }
+  // 0.9.2: panel altı "Faydalı oldu mu?" (yalnızca geri bildirim şema 2 açıkken görünür)
+  var FBMAP = { drive: 'driving', life: 'daily', feels: 'feels', press: 'pressure', vis: 'vis', rain: 'timing' };
+  function fbLink(tab) { return FBMAP[tab] && window.HDFeedback ? window.HDFeedback.moduleLink(FBMAP[tab]) : ''; }
   function paintHour() {
-    if (P.tab === 'life') { C.$('dtHead').innerHTML = ''; C.$('dtLead').innerHTML = ''; C.$('dtCharts').innerHTML = ''; C.$('dtBody').innerHTML = lifeHtml(); return; }
+    if (P.tab === 'life') { C.$('dtHead').innerHTML = ''; C.$('dtLead').innerHTML = ''; C.$('dtCharts').innerHTML = ''; C.$('dtBody').innerHTML = lifeHtml() + fbLink('life'); return; }
     var i = selIndex();
     C.$('dtHead').innerHTML = headHtml(P.tab, i);
     C.$('dtLead').innerHTML = leadHtml(P.tab, i);
     C.$('dtCharts').innerHTML = P.tab === 'sun' ? '' : P.tab === 'drive' ? driveStrip(i) : chartsHtml(P.tab, i);
-    C.$('dtBody').innerHTML = bodyHtml(P.tab, i);
+    C.$('dtBody').innerHTML = bodyHtml(P.tab, i) + fbLink(P.tab);
   }
   function paintAll() {
     ensureTab();

@@ -80,6 +80,24 @@
   function minIn(arr, i0, i1) { var best = { v: 1e9, i: i0 }, i; for (i = i0; i <= i1; i++) if (arr[i] < best.v) best = { v: arr[i], i: i }; return best; }
   function sumIn(arr, i0, i1) { var s = 0, i; for (i = i0; i <= i1; i++) s += arr[i] || 0; return s; }
 
+  // Yağış zamanlaması (0.9.2): veri SAATLİKtir (Türkiye'de 15 dakikalık veri gerçek değil, saatliğin enterpolasyonu): dakika hassasiyetinde başlangıç/bitiş SÖYLENMEZ.
+  // Radar geçmişi gelecek tahmini olarak kullanılmaz. Eğilim: bu saat ile sonraki 2 saatin yağış miktarı (mm).
+  function rainTrend(h, now, end) {
+    var P = h.precipitation; if (!P) return '';
+    var cur = P[now] || 0, nx = [P[now + 1], P[now + 2]].filter(function (x) { return typeof x === 'number'; });
+    if (!nx.length || now + 1 >= end) return '';
+    var m = nx.reduce(function (a, x) { return a + x; }, 0) / nx.length;
+    if (cur >= 0.2 && m >= cur * 1.5 + 0.2) return 'sonraki saatlerde şiddetlenebilir';
+    if (cur >= 0.4 && m <= cur * 0.5) return 'sonraki saatlerde zayıflayabilir';
+    return '';
+  }
+  // İlk dinmeden (idx) sonra, en az 3 saat kuru aralıktan sonra yeniden yağış varsa o saatin indeksi (yoksa -1)
+  function secondWave(hot, from, b) {
+    var dry = 0, i;
+    for (i = from; i <= b; i++) { if (hot[i]) { if (dry >= 3) return i; dry = 0; } else dry++; }
+    return -1;
+  }
+
   // o: { h, dl, j, nowIdx (bugün için), curTemp, aq }  -> metin
   function daySummary(o) {
     var h = o.h, dl = o.dl, j = o.j, day = dl.time[j], rg = dayRange(h, day), a = rg[0], b = rg[1];
@@ -139,14 +157,22 @@
     if (wetNow) {
       var end = -1; for (i = now + 1; i <= b; i++) if (!hot[i]) { end = i; break; }
       rs = 'Şu an ' + (snowy ? 'kar yağıyor' : 'yağış var') + (end > 0 ? '; yaklaşık ' + pad(hh(h.time[end])) + ':00 sıralarında dinmesi bekleniyor.' : ' ve gün boyu sürebilir.');
+      var tr = rainTrend(h, now, end > 0 ? end : b + 1); if (tr) rs = rs.replace(/\.$/, '') + '; ' + tr + '.';
+      var wv = end > 0 ? secondWave(hot, end, b) : -1; if (wv >= 0) rs += ' ' + part(hh(h.time[wv])).replace(/^./, function (c) { return c.toUpperCase(); }) + ' yeniden yağış ihtimali var.';
       rp = 95;
     } else if (first >= 0) {
       last = first; while (last + 1 <= b && (hot[last + 1] || hot[last + 2])) last++;
       while (!hot[last]) last--;
       var pm = maxIn(h.precipitation_probability, first, last).v, span = last - first + 1, pct = pm >= 40 ? ' (%' + r(pm) + ')' : '';
-      if (span >= 14) rs = 'Gün boyu aralıklı ' + noun + ' bekleniyor' + pct + '.';
+      var gaps = 0; for (i = first; i <= last; i++) if (!hot[i]) gaps++;
+      var soon = isNow && first - now >= 0 && first - now <= 2, adj = gaps >= 2 && span >= 4 ? 'aralıklı ' : '';
+      if (soon) rs = 'Yağış yaklaşıyor: yaklaşık ' + pad(hh(h.time[first])) + ':00 sıralarında ' + adj + noun + ' başlayabilir' + pct + '.';
+      else if (span >= 14) rs = 'Gün boyu aralıklı ' + noun + ' bekleniyor' + pct + '.';
       else if (first === last) rs = 'Saat ' + pad(hh(h.time[first])) + ':00 civarında ' + noun + ' görülebilir' + pct + '.';
-      else rs = pad(hh(h.time[first])) + ':00–' + pad(hh(h.time[last])) + ':00 arasında ' + noun + (pm >= 40 ? ' ihtimali yüksek' + pct : ' görülebilir') + '.';
+      else rs = pad(hh(h.time[first])) + ':00–' + pad(hh(h.time[last])) + ':00 arasında ' + adj + noun + (pm >= 40 ? ' ihtimali yüksek' + pct : ' görülebilir') + '.';
+      var wv2 = last < b ? secondWave(hot, last + 1, b) : -1;
+      if (wv2 >= 0 && span < 14) rs += ' ' + part(hh(h.time[wv2])).replace(/^./, function (c) { return c.toUpperCase(); }) + ' yeniden yağış ihtimali var.';
+      if ((h.precipitation_probability[first] || 0) < 60 && span < 14) rs += ' Zamanlama kesin değil.';
       rp = 90;
     } else if (pmax >= 20) rs = 'Yağış ihtimali düşük (%' + r(pmax) + ').';
     else rs = (coldDay ? 'Yağış' : 'Yağmur') + ' beklenmiyor.';
@@ -264,7 +290,7 @@
 
   global.Insights = {
     dg: dg,
-    airQuality: airQuality, daySummary: daySummary, activities: activities,
+    airQuality: airQuality, daySummary: daySummary, rainTrend: rainTrend, secondWave: secondWave, activities: activities,
     rateAll: rateAll, parts: { worst: worst, tband: tband, rainPart: rainPart, windPart: windPart, aqPart: aqPart, visPart: visPart, riskPart: riskPart },
     AQ_LABEL: AQ_LABEL, AQ_COLOR: AQ_COLOR, LEVEL: LEVEL, eaqiLevel: eaqiLevel,
     codeWet: codeWet, codeSnow: codeSnow, codeStorm: codeStorm, codePrecip: codePrecip, tempWord: tempWord

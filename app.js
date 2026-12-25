@@ -250,6 +250,35 @@
     el.fx.appendChild(f);
     requestAnimationFrame(function () { el.fx.classList.add('in'); });
   }
+  // Masaüstü (fare): yatay şeritler (saatlik tahmin vb.) gizli kaydırma çubuklu; fareyle sürükleyerek kaydırılır. Dokunmatik davranış değişmez.
+  (function () {
+    var drag = null, SEL = '.strip, .hp, .pol-strip, .bd-strip';
+    document.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || !e.target.closest) return;
+      var s = e.target.closest(SEL);
+      if (!s || s.scrollWidth <= s.clientWidth + 1) return;
+      drag = { s: s, x: e.clientX, l: s.scrollLeft, moved: false, snap: s.style.scrollSnapType };
+    });
+    document.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) < 6) return;
+      if (!drag.moved) { drag.moved = true; drag.s.style.scrollSnapType = 'none'; drag.s.style.userSelect = 'none'; }
+      drag.s.scrollLeft = drag.l - dx;
+    });
+    function end() {
+      if (!drag) return;
+      var d = drag; drag = null;
+      d.s.style.scrollSnapType = d.snap; d.s.style.userSelect = '';
+      if (d.moved) {   // sürükleme bir saate/güne dokunma sayılmasın
+        var stop = function (ev) { ev.stopPropagation(); ev.preventDefault(); };
+        document.addEventListener('click', stop, { capture: true, once: true });
+        setTimeout(function () { document.removeEventListener('click', stop, true); }, 0);
+      }
+    }
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', end);
+  })();
   document.addEventListener('visibilitychange', function () { el.fx.classList.toggle('paused', document.hidden); document.documentElement.classList.toggle('hid', document.hidden); });
   if (reduceMQ && reduceMQ.addEventListener) reduceMQ.addEventListener('change', function () { buildFx(currentTheme); });
 
@@ -383,6 +412,7 @@
       hourlyCard(h, start, !reduceMotion()) +
       '<section class="card today" id="todayCard" aria-labelledby="h-today"></section>' +
       '<section class="pol-sec" id="obsCard" aria-label="Bölgedeki son gözlemler" hidden></section>' +
+      '<section class="pol-sec" id="relCard" aria-label="Tahmin güveni" hidden></section>' +
       '<section class="pol-sec" id="starCard" aria-label="Yıldız Gözlem" hidden></section>' +
       '<section class="pol-sec" id="pollenCard" aria-label="Polen" hidden></section>' +
       '<section class="card aq" id="aqCard" aria-labelledby="h-aq"></section>' +
@@ -397,6 +427,7 @@
     if (window.HDFeedback) window.HDFeedback.sync();
     if (window.HDBird) window.HDBird.sync();   // Kuş Göç Takvimi: yerel JSON, canlı veri yok; göç dönemi dışında kart yok
     if (window.HDHistory) window.HDHistory.sync();   // Geçmişe Yolculuk: tembel, tek Archive isteği, 30 gün önbellek; veri yoksa kart yok
+    if (window.HDReliab) window.HDReliab.sync();   // 0.9.2 tahmin güveni: ağ yalnızca dokununca (veya önbellek tazeyse yok)
     if (window.HDObs) window.HDObs.sync();   // 0.8.1 bölgesel gözlem: tembel, ayrı istek; eşik sağlanmazsa kart yok
     if (window.HDStars) window.HDStars.sync();   // yıldız gözlem: mevcut hava verisinden yerel hesap, ek istek yok
     if (window.HDPollen) window.HDPollen.sync();   // polen: ana çizimden sonra, boşta ve ayrı istekle
@@ -518,7 +549,7 @@
         '<ul class="pol">' + rows + '</ul>' +
         (a.us != null ? '<p class="aq-us">ABD AQI karşılığı: <b>' + a.us + '</b></p>' : '') +
         '<p class="aq-src">Kirletici sınıfları anlık değere göre gösterilir; genel endeks ortalamalara dayandığı için ikisi birebir örtüşmeyebilir.</p><p class="aq-src">Kaynak: <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener">Open-Meteo</a> · CAMS ENSEMBLE (Copernicus Atmosphere Monitoring Service) verisinden türetilmiş model sonucudur; yerel ölçüm istasyonundan farklı olabilir.</p>' +
-      '</div>';
+      '</div>' + (window.HDFeedback ? window.HDFeedback.moduleLink('aq') : '');
   }
   function fillInsights() {
     var t = $('todayCard'), q = $('aqCard');
@@ -569,7 +600,7 @@
     return '<section class="card mapcard" id="mapCard" aria-labelledby="h-map">' +
       '<div class="card-h"><h2 id="h-map">Harita ve radar</h2><button type="button" class="btn" id="mapOpen">' + uiIcon('map', 16) + 'Haritayı aç</button></div>' +
       '<p class="map-hint" id="mapHint">Konumunu ve son 2 saatlik yağış radarını gör. Açana kadar hiçbir şey indirilmez.</p>' +
-      '<div id="mapBox" hidden></div></section>';
+      '<div id="mapBox" hidden></div>' + (window.HDFeedback ? window.HDFeedback.moduleLink('map') : '') + '</section>';
   }
   var mapLoad = null;
   function injectInline(id, kind) {
@@ -905,7 +936,7 @@
     else if (sameCity && (state.aqSilent || state.aqState === 'loading' || (state.aqState === 'ok' && Date.now() - (state.aqT || 0) < FRESH_MS))) { /* aynı şehir: hava kalitesi zaten var/yolda, yeniden istenmez */ }
     else { if (state.aqCtl) state.aqCtl.abort(); state.aq = null; state.aqState = 'loading'; afterBoot(function () { if (state.city === city) loadAQ(city); }); }
     store(LAST_KEY, city);
-    if (!(opts && opts.fromCache)) saveWx(city, data);   // önbellekten gelen veri "şimdi alındı" diye yeniden damgalanmaz
+    if (!(opts && opts.fromCache)) { saveWx(city, data); if (window.HDTrack) window.HDTrack.record(city, data); }   // 0.9.2: değişmez tahmin kaydı (ağ yok)   // önbellekten gelen veri "şimdi alındı" diye yeniden damgalanmaz
     render(city, data, opts);
     mapHintSync();
     renderFavs();
@@ -1188,6 +1219,8 @@
   if (window.HDPollen) window.HDPollen.init(panelCtx);
   if (window.HDStars) window.HDStars.init(panelCtx);
   if (window.HDObs) window.HDObs.init(panelCtx);
+  if (window.HDReliab) window.HDReliab.init(panelCtx);
+  if (window.HDTrack) window.HDTrack.init(panelCtx);
   if (window.HDHistory) window.HDHistory.init(panelCtx);
   if (window.HDBird) window.HDBird.init(panelCtx);
 

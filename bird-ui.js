@@ -247,7 +247,7 @@
       '<p>Bölge: ' + esc(x.region.name) + '. ' + esc(x.region.note) + (conf ? ' Veri güveni: ' + esc(conf) : '') + '</p>' +
       '<p>Takip ettiğin gruplar yalnızca bu cihazda saklanır.</p>' +
       '<p class="bd-src"><b>Kaynaklar</b></p><ul>' + usedSources(x.region, data).map(function (s) { return '<li>' + esc(s.t) + ' <span>(' + esc(s.use) + ')</span></li>'; }).join('') + '</ul></div>';
-    return html;
+    return html + (window.HDFeedback ? window.HDFeedback.moduleLink('bird') : '');
   }
   function paint() {
     if (!P.open) return;
