@@ -6,7 +6,7 @@
 (function (g) {
   var NEAR_KM = 1.5;          // mevcut/favori konuma bu kadar yakınsa konum değiştirilmez (kullanıcı zaten orada)
   var MAX_ACC_M = 50000;      // bundan kaba (IP tabanlı vb.) konum kullanılmaz
-  var DENY_DAYS = 7;          // izin reddedildiyse (ve izin sorgusu desteklenmiyorsa) bu süre tekrar istenmez
+  var DENY_DAYS = 7;          // (eski sabit; 0.9.0'da reddedilen izin otomatik hiç tekrar istenmez)
   function num(x) { return typeof x === 'number' && isFinite(x); }
   function validCoords(lat, lon, acc) {
     return num(lat) && num(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat === 0 && lon === 0) && (acc == null || !num(acc) || acc <= MAX_ACC_M);
@@ -29,13 +29,18 @@
     (favs || []).forEach(function (f) { if (f && num(f.lat) && num(f.lon)) { var k = km(lat, lon, f.lat, f.lon); if (k <= NEAR_KM && (!best || k < best.k)) best = { k: k, f: f }; } });
     return best ? { act: 'fav', city: best.f } : { act: 'gps' };
   }
-  // İzin: 'denied' → asla; 'granted' → sessizce; 'prompt'/bilinmiyor → tarayıcının kendi istemi (reddedilmişse DENY_DAYS boyunca tekrar istenmez)
+  // İzin kararı (0.9.0). Kaydedilen tercih (rec) gerçek işletim sistemi izniyle KARIŞTIRILMAZ; yalnızca "daha önce sorduk mu / reddedildi mi / başarılı oldu mu" bilgisidir.
+  //  'denied'  → asla sorma.   'granted' → sessizce konumu al (izin penceresi çıkmaz).
+  //  'prompt' ya da bilinmiyor (Permissions API yok / iOS ana ekran uygulaması her açılışta 'prompt' diyebilir):
+  //     yalnızca ilk kullanımda (daha önce hiç sorulmadıysa) otomatik sor; sonraki açılışlarda sorma, kullanıcı "Mevcut konumumu kullan" düğmesinden isteyebilir.
   function shouldAsk(permState, rec, now) {
     if (permState === 'denied') return false;
     if (permState === 'granted') return true;
-    return !(rec && num(rec.deny) && now - rec.deny < DENY_DAYS * 86400000);
+    return !(rec && (num(rec.asked) || num(rec.deny) || num(rec.ok)));
   }
-  var API = { validCoords: validCoords, round3: round3, km: km, makeCity: makeCity, decide: decide, shouldAsk: shouldAsk, NEAR_KM: NEAR_KM, MAX_ACC_M: MAX_ACC_M, DENY_DAYS: DENY_DAYS };
+  // Açılışta otomatik konum güncellemesi yapılsın mı? Kullanıcı daha önce kendi seçtiği şehri (manuel) bırakmadıysa YAPILMAZ.
+  function autoUpdate(manual) { return !manual; }
+  var API = { validCoords: validCoords, round3: round3, km: km, makeCity: makeCity, decide: decide, shouldAsk: shouldAsk, autoUpdate: autoUpdate, NEAR_KM: NEAR_KM, MAX_ACC_M: MAX_ACC_M, DENY_DAYS: DENY_DAYS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   g.HDLocate = API;
 })(typeof window !== 'undefined' ? window : globalThis);

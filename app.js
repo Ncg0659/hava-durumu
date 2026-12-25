@@ -6,7 +6,7 @@
   var API_AQ = 'https://air-quality-api.open-meteo.com/v1/air-quality';
   var DEFAULT_CITY = { name: 'İstanbul', admin: 'İstanbul', country: 'Türkiye', lat: 41.0138, lon: 28.9497 };
   var FAV_KEY = 'hd2:favs';
-  var LAST_KEY = 'hd2:last';
+  var LAST_KEY = 'hd2:last', MANUAL_KEY = 'hd2:manual';   // MANUAL_KEY: kullanıcı kendi şehrini seçti, açılışta GPS bunu ezmez
   var WX_KEY = 'hd2:wx';          // çevrimdışı için son başarılı hava verisi (en fazla WX_MAX şehir)
   var WX_MAX = 6;
   var WX_MAX_AGE = 24 * 3600 * 1000; // bundan eski veri hiç gösterilmez
@@ -883,7 +883,7 @@
   }
   function loadCity(city, o) {
     o = o || {};
-    if (!o.auto && !o.silent && !o.cold) state.userNav = true;   // kullanıcı kendi seçti: açılış konumu bunu ezmez
+    if (!o.auto && !o.silent && !o.cold) { state.userNav = true; try { if (city.gps) localStorage.removeItem(MANUAL_KEY); else localStorage.setItem(MANUAL_KEY, '1'); } catch (e) { } }   // kullanıcı kendi seçti: açılış konumu bunu ezmez (kalıcı: sonraki açılışlarda da)
     if (state.loadCtl) state.loadCtl.abort();
     var ctl = state.loadCtl = new AbortController(), timer = 0, cached = false, aqJob = null, showCache = null;
     state.busy = ctl; state.busyT = Date.now();
@@ -1153,7 +1153,9 @@
   $('searchIcon').innerHTML = uiIcon('search', 18);
   renderFavs();
   setTimeout(hideSplash, 12000);  // son çare: ağ zaman aşımı (8 sn) zaten hata/önbellek gösterir
-  var startCity = store(LAST_KEY) || DEFAULT_CITY, warm = loadWx(startCity);
+  var startCity = store(LAST_KEY) || DEFAULT_CITY;
+  if (startCity.gps) startCity = Object.assign({}, startCity, { name: 'Son bilinen konum' });   // eski GPS noktası, yeni konum alınana kadar 'güncel' diye gösterilmez
+  var warm = loadWx(startCity);
   if (warm && Date.now() - warm.t <= FRESH_MS && navigator.onLine !== false) {
     // Taze önbellek: ağ beklenmeden hemen çiz, arka planda sessizce yenile
     applyFresh(startCity, warm.data, { noReveal: true, fromCache: true, t: warm.t });
@@ -1168,41 +1170,55 @@
   var GEO_KEY = 'hd2:geo';
   function locating(on) { document.documentElement.classList.toggle('locating', !!on); }
   function userBusy() { return !!state.userNav || (el.q && (el.q.value || document.activeElement === el.q)) || !!document.querySelector('.sheet-wrap.open'); }
-  function applyLocation(lat, lon) {
+  function applyLocation(lat, lon, force) {
     var L = window.HDLocate, tries = 0;
     (function go() {
       if (boot.booting && tries++ < 150) { setTimeout(go, 150); return; }   // açılış animasyonu bitsin
-      if (userBusy()) return;
+      if (!force && userBusy()) return;
       var d = L.decide(lat, lon, state.city, state.favs);
-      if (d.act === 'keep') return;
+      if (d.act === 'keep') {
+        if (state.city && state.city.gps && state.city.name !== 'Mevcut konum') loadCity(Object.assign({}, state.city, { name: 'Mevcut konum' }), { silent: true });   // doğrulandı: artık güncel konum
+        if (force) { try { localStorage.removeItem(MANUAL_KEY); } catch (e) { } }
+        return;
+      }
       var cold = !state.data;
-      if (d.act === 'fav') { loadCity(d.city, { auto: true, cold: cold }); return; }
+      if (d.act === 'fav') { if (force) { try { localStorage.removeItem(MANUAL_KEY); } catch (e) { } } loadCity(d.city, { auto: true, cold: cold }); return; }
       var c = L.makeCity(lat, lon);   // ad tahmini yok: yalnızca 'Mevcut konum'; veri gerçek koordinatla gelir
       if (state.city && cityId(state.city) === c.id) return;
-      loadCity(c, { auto: true, cold: !state.data });
+      loadCity(c, force ? {} : { auto: true, cold: !state.data });
     })();
   }
-  function startLocate() {
+  // startLocate(force): force=true yalnızca kullanıcı "Mevcut konumumu kullan" düğmesine bastığında (kullanıcı dokunuşu → izin penceresi serbest).
+  // Otomatik (açılış) çağrı: izin 'granted' ise sessizce; ilk kullanımda bir kez sorar; reddedilmişse ya da kullanıcı kendi şehrini seçmişse HİÇ konum istemez (pil/izin penceresi yok).
+  function startLocate(force) {
     var L = window.HDLocate;
-    if (!L || !navigator.geolocation || navigator.onLine === false) return;
+    if (!L || !navigator.geolocation) return;
+    if (navigator.onLine === false) { if (force) say('Çevrimdışısın; mevcut konum alınamadı.'); return; }
+    var manual = null; try { manual = localStorage.getItem(MANUAL_KEY); } catch (e) { manual = null; }
+    if (!force && !L.autoUpdate(manual)) return;
     var rec = null; try { rec = store(GEO_KEY); } catch (e) { rec = null; }
+    var mark = function (patch) { var r = Object.assign({}, rec || {}, patch); rec = r; try { store(GEO_KEY, r); } catch (e) { } };
     var ask = function (st) {
-      if (!L.shouldAsk(st, rec, Date.now())) return;
-      locating(true); var lt = setTimeout(function () { locating(false); }, 10000);
+      if (!force && !L.shouldAsk(st, rec, Date.now())) return;
+      if (force && st === 'denied') { say('Konum izni kapalı. iPhone: Ayarlar → Gizlilik → Konum Servisleri → Safari/EYRIVO bölümünden açabilirsin.'); return; }
+      locating(true); var lt = setTimeout(function () { locating(false); }, 12000);
+      if (!(rec && rec.asked)) mark({ asked: Date.now() });
       try {
         navigator.geolocation.getCurrentPosition(function (p) {
           clearTimeout(lt); locating(false);
-          var c = p && p.coords; if (!c || !L.validCoords(c.latitude, c.longitude, c.accuracy)) return;
-          if (rec) { rec = null; try { store(GEO_KEY, {}); } catch (e) { } }
-          applyLocation(c.latitude, c.longitude);
+          var c = p && p.coords; if (!c || !L.validCoords(c.latitude, c.longitude, c.accuracy)) { if (force) say('Konum alınamadı.'); return; }
+          mark({ ok: Date.now(), deny: undefined });
+          applyLocation(c.latitude, c.longitude, force);
         }, function (err) {
           clearTimeout(lt); locating(false);
-          if (err && err.code === 1) { try { store(GEO_KEY, { deny: Date.now() }); } catch (e) { } }   // reddedildi: tekrar tekrar sormayız
+          if (err && err.code === 1) mark({ deny: Date.now() });   // reddedildi: otomatik olarak bir daha sorulmaz
+          if (force) say(err && err.code === 1 ? 'Konum izni verilmedi.' : 'Konum alınamadı.');
         }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 });
       } catch (e) { clearTimeout(lt); locating(false); }
     };
     if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(function (r) { ask(r.state); }, function () { ask(''); });
     else ask('');
   }
-  startLocate();
+  window.HD.locate = function () { startLocate(true); };
+  startLocate(false);
 })();

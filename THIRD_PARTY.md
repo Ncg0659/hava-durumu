@@ -40,6 +40,7 @@ Tüm servisler ücretsizdir; API anahtarı gerekmez; yapay zekâ servisi kullan�
 
 ## Marka (EYRIVO)
 - **Sembol:** 3 eğik bant; bu projede çizilmiş özgün, düz çokgenlerden oluşan bir çalışmadır. Başka bir logodan kopyalanmadı. Kaynak SVG'ler `brand/` klasöründedir; PNG ikonlar ve iPhone açılış görselleri `python3 tools/make_brand.py` ile üretilir.
+- **Manrope (arayüz yazı tipi)** — SIL Open Font License 1.1, Copyright 2019 The Manrope Project Authors (github.com/googlefonts/manrope). Variable WOFF2 (latin + latin-ext), `fonts/`; lisans metni: `licenses/Manrope-OFL.txt`. Yerel dağıtılır, harici CDN kullanılmaz.
 - **Yazı (EYRIVO):** Inter SemiBold harf konturlarından çıkarılmış SVG yolu. Inter, SIL Open Font License 1.1 ile lisanslıdır; metin ve telif notu: `licenses/Inter-OFL-NOTICE.md`.
 
 ## 0.7.1 — Mahalle verisi (`mah/*.json`)

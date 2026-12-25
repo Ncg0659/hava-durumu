@@ -68,6 +68,7 @@
     var pr = S.prov >= 0 ? data.il[S.prov] : null, ds = pr && S.dist >= 0 ? pr.d[S.dist] : null;
     var mh = ds && S.mah >= 0 && S.mlist && S.mlist[S.mah] ? S.mlist[S.mah][0] : '';
     show(head('Konum seç', 'Türkiye · il, ilçe ve mahalle') +
+      '<button type="button" class="lp-gps" data-gps>' + uiIcon('locate', 18) + '<span>Mevcut konumumu kullan</span></button>' +
       '<div class="lp-fields">' + row('İL', pr ? pr.n : 'İl seç', 'prov', !pr) + (pr ? row('İLÇE', ds ? ds.n : 'İlçe seç', 'dist', !ds) : '') +
       (ds ? row('MAHALLE (İSTEĞE BAĞLI)', mh || 'Mahalle seç', 'mah', !mh) : '') + '</div>' +
       '<p class="lp-note">Türkiye dışındaki şehirler için ana ekrandaki “Şehir, ilçe veya mahalle ara” alanını kullan.</p>' +
@@ -301,6 +302,7 @@
   wrap.addEventListener('click', function (e) {
     if (e.target.closest('[data-close]') || e.target.classList.contains('sheet-bg')) { close(); return; }
     if (e.target.closest('[data-back]')) { root(); return; }
+    if (e.target.closest('[data-gps]')) { close(true); if (window.HD && window.HD.locate) window.HD.locate(); return; }
     var a = e.target.closest('[data-act]');
     if (a) { list(a.dataset.act); return; }
     var it = e.target.closest('.lp-item');

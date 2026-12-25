@@ -344,12 +344,16 @@
     S.rvErrs++;
     if (S.rvErrs >= 4 && !S.rvFail) { S.rvFail = true; renderNote(); if (!S.fs) say(offline() ? 'Çevrimdışı: radar görüntüleri alınamıyor.' : 'Radar görüntüleri şu anda alınamıyor.'); }
   }
+  // Harita stili (OpenFreeMap) henüz yüklenmediyse ya da hiç yüklenemediyse (çevrimdışı/engel) katman ekleme hata fırlatmasın; stil gelince yeniden denenir.
+  function styleOk(map) { try { return !!map.getStyle() && map.isStyleLoaded(); } catch (e) { return false; } }
+  function afterStyle(map, fn) { if (S.styleWait) return; S.styleWait = 1; map.once('load', function () { if (S) S.styleWait = 0; try { fn(); } catch (e) { /* sessiz */ } }); }
   function rvAdd(i) {
     var f = S.rv.frames[i], map = S.map;
+    if (!styleOk(map)) { afterStyle(map, function () { if (S && S.map === map && S.rv) rvAdd(i); }); return; }
     if (f.added) { if (f.hid && map.getLayer(f.id)) { map.setLayoutProperty(f.id, 'visibility', 'visible'); f.hid = false; } return; }
     if (map.getSource(f.id)) { f.added = true; return; }
     var before;
-    (map.getStyle().layers || []).some(function (l) { if (l.type === 'symbol') { before = l.id; return true; } });   // etiketler radarın üstünde kalsın
+    ((map.getStyle() || {}).layers || []).some(function (l) { if (l.type === 'symbol') { before = l.id; return true; } });   // etiketler radarın üstünde kalsın
     // 512 px karo (4× az istek), yeniden örnekleme 'linear': piksel bloklaşması yok; smooth=0: sunucu tarafı ek bulanıklaştırma yok
     map.addSource(f.id, { type: 'raster', tiles: [S.rv.host + f.path + '/512/{z}/{x}/{y}/2/' + rvSmooth() + '_1.png'], tileSize: 512, maxzoom: S.rvZ || ML.CFG.radarMaxZoomFallback });
     map.addLayer({ id: f.id, type: 'raster', source: f.id, paint: { 'raster-opacity': 0, 'raster-fade-duration': 0, 'raster-resampling': 'linear', 'raster-contrast': 0.12, 'raster-saturation': 0.18 } }, before);
@@ -465,6 +469,7 @@
   var cv = null;
   function drawField() {
     if (!S || !S.fs || !isField(S.layer) || !S.lat) return;
+    if (!styleOk(S.map)) { var mp = S.map; afterStyle(mp, function () { if (S && S.map === mp) drawField(); }); return; }
     var l = ML.layer(S.layer), T = S.T0 + S.hi * 3600000, G = ML.gridValues(S.lat, C, l.field, T);
     if (!G) { removeFieldVisual(); renderNote(); renderLegend(); paintPins(); return; }
     var im = ML.render(S.layer, S.lat, G, 192);
@@ -475,7 +480,7 @@
     S.fldStale = offline() && ML.missing(C, wantPoints(), Date.now()).length > 0;
     if (src) { src.updateImage({ url: url, coordinates: im.coordinates }); }
     else {
-      var before; (map.getStyle().layers || []).some(function (x) { if (x.type === 'symbol') { before = x.id; return true; } });
+      var before; ((map.getStyle() || {}).layers || []).some(function (x) { if (x.type === 'symbol') { before = x.id; return true; } });
       map.addSource('fld', { type: 'image', url: url, coordinates: im.coordinates });
       map.addLayer({ id: 'fld-l', type: 'raster', source: 'fld', paint: { 'raster-opacity': 1, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, before);
     }
@@ -491,6 +496,7 @@
     return x.getImageData(0, 0, 64, 64);
   }
   function drawArrows(T) {
+    if (!styleOk(S.map)) { var mq = S.map; afterStyle(mq, function () { if (S && S.map === mq && isField(S.layer)) drawArrows(T); }); return; }
     var map = S.map, cv = map.getCanvas(), w = cv.clientWidth, h = cv.clientHeight, gap = w < 420 ? 62 : 78, pts = [], r = 0, x, y;
     for (y = gap * 0.5; y < h; y += gap * 0.9, r++) for (x = gap * 0.5 + (r % 2 ? gap * 0.5 : 0); x < w; x += gap) { var ll = map.unproject([x, y]); pts.push({ lat: ll.lat, lon: ll.lng }); }
     if (pts.length > 90) pts.length = 90;
@@ -499,7 +505,7 @@
     if (!map.hasImage('wind-arrow')) map.addImage('wind-arrow', arrowImage(), { pixelRatio: 2 });
     var src = map.getSource('wnd');
     if (src) { src.setData(fc); return; }
-    var before; (map.getStyle().layers || []).some(function (x) { if (x.type === 'symbol' && x.id !== 'wnd-l') { before = x.id; return true; } });
+    var before; ((map.getStyle() || {}).layers || []).some(function (x) { if (x.type === 'symbol' && x.id !== 'wnd-l') { before = x.id; return true; } });
     map.addSource('wnd', { type: 'geojson', data: fc });
     map.addLayer({ id: 'wnd-l', type: 'symbol', source: 'wnd', layout: {
       'icon-image': 'wind-arrow', 'icon-rotate': ['get', 'rot'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
